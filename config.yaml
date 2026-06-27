@@ -1,0 +1,93 @@
+# Wazuh anomaly detection configuration
+
+opensearch:
+  host: "https://172.16.13.187:9200"
+  username: "admin"
+  password: "*Hw**D071Ivi0VZu5K8OKZrW32HtIpYQ"
+  verify_certs: false
+  index_pattern: "wazuh-alerts-*"
+  timeout: 300
+  # Max events per training pull
+  max_events: 500000
+  # Lookback for training data
+  lookback_days: 28
+
+# Event groups to include (matched against rule.groups or normalized event_type)
+event_groups:
+  - authentication_failed
+  - authentication_success
+  - sudo
+  - pam
+  - sshd
+  - win_authentication
+  - file_access
+  - file_modification
+  - file_deletion
+  - file_creation
+  - file_rename
+  - file_permission_change
+  - file_ownership_change
+  - file_permission_change
+  - syscheck
+  - syscheck_entry
+  - syscheck_file
+  - syscheck_socket
+  - syscheck_network
+  - syscheck_process
+  - syscheck_registry
+  - syscheck_service
+  - syscheck_driver
+  - syscheck_driver_service
+
+# Entity key for grouping behavior (user + host)
+entity_keys:
+  - user
+  - host
+
+# Sliding window feature settings
+windows:
+  sizes_minutes: [5, 60, 1440]  # 5m, 1h, 24h
+  step_minutes: 5
+
+# Isolation Forest (Layer B)
+window_model:
+  contamination: 0.01
+  n_estimators: 200
+  random_state: 42
+  # Score threshold percentile on training data (99 = flag top 1%)
+  threshold_percentile: 99.0
+
+# Sequence autoencoder (Layer C)
+sequence_model:
+  seq_len: 64
+  embed_dim: 32
+  hidden_dim: 128
+  num_layers: 2
+  latent_dim: 32
+  dropout: 0.1
+  batch_size: 256
+  epochs: 20
+  learning_rate: 0.001
+  threshold_percentile: 99.0
+  min_events_per_entity: 20
+
+# Score fusion weights (must sum to 1.0)
+fusion:
+  window_weight: 0.4
+  sequence_weight: 0.6
+  # Boost when Wazuh rule level is high
+  rule_level_boost: 0.15
+  final_threshold_percentile: 99.0
+
+# Paths for artifacts
+paths:
+  data_dir: "data"
+  models_dir: "artifacts"
+  raw_events: "data/raw_events.parquet"
+  features_windows: "data/window_features.parquet"
+  features_sequences: "data/sequences.npz"
+
+# API server
+serve:
+  host: "0.0.0.0"
+  port: 8080
